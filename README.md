@@ -291,6 +291,8 @@ That makes Dataview queries, Bases, dashboards, exports, and automations easier 
 
 ## Vault Linting
 
+With Advanced Metadata Cache and its **Block metadata** module enabled, Forge also validates properties attached to individual headings or blocks. Each metadata fence uses the vault schema independently; block-only notes do not need duplicate note frontmatter. Disabling the integration restores traditional frontmatter behavior. See [Block metadata](docs/workflows/Block%20Metadata.md) for requirements and limits.
+
 Forge validates notes against your schemas and structural rules.
 
 Linting can detect:
@@ -541,6 +543,7 @@ Forge focuses on the layer underneath those tools:
 | Command | Purpose |
 |---|---|
 | `Forge: Install Documentation` | Install vault docs and examples |
+| `Forge: Inspect block metadata` | Inspect heading/block properties and navigate to their source |
 | `Forge: Run Vault Lint` | Validate vault structure against schemas and rules |
 | `Forge: Validate Schema` | Validate schema configuration |
 | `Forge: Normalize Tags` | Sort and deduplicate tags |

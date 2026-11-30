@@ -1,6 +1,7 @@
 // src/linting/engine.ts
 // Obsidian adapter for the Forge lint engine.
 
+import { currentBlockMetadataApi } from "../block-metadata/provider";
 import { App, TFile, parseYaml } from "obsidian";
 import {
   collectShapeNamesFromDocuments,
@@ -84,7 +85,7 @@ async function filesToForgeDocuments(app: App, files: TFile[]): Promise<ForgeDoc
       content = "";
     }
 
-    documents.push(createForgeDocument({
+    const document = createForgeDocument({
       path: file.path,
       content,
       parseYaml,
@@ -92,7 +93,14 @@ async function filesToForgeDocuments(app: App, files: TFile[]): Promise<ForgeDoc
         ctime: file.stat.ctime,
         mtime: file.stat.mtime,
       },
-    }));
+    });
+    const api = currentBlockMetadataApi();
+    if (api) {
+      const blocks = await api.getBlockMetadataSafe(file.path);
+      // Missing, disabled or revoked providers retain traditional frontmatter lint.
+      if (blocks !== null && currentBlockMetadataApi() === api) document.metadataBlocks = blocks;
+    }
+    documents.push(document);
   }
 
   return documents;

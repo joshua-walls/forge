@@ -1,3 +1,4 @@
+import { blockMetadataProblems, type MetadataBlock } from "../block-metadata/model.js";
 // src/linting/model.ts
 // Forge lint engine.
 //
@@ -90,6 +91,7 @@ export interface ForgeDocument {
   content: string;
   frontmatter: Record<string, unknown>;
   hasFrontmatter: boolean;
+  metadataBlocks?: readonly MetadataBlock[];
   stat?: {
     ctime?: number;
     mtime?: number;
@@ -215,6 +217,29 @@ function lintDocument(
 ): LintResult[] {
   const results: LintResult[] = [];
   const ranges = buildDocumentRangeIndex(document.content);
+  const blocks = document.metadataBlocks ?? [];
+  for (const block of blocks) {
+    const range: ForgeRange = {
+      start: { line: block.position.start.line, character: block.position.start.col },
+      end: { line: block.position.end.line, character: block.position.end.col },
+    };
+    const label = block.target?.heading ?? block.target?.type ?? "No target";
+    const prefix = `Block '${label}' (line ${block.position.start.line + 1}): `;
+    for (const problem of blockMetadataProblems(block)) {
+      results.push(newResult(document.path, "error", "block_metadata_invalid", prefix + problem, range));
+    }
+    if (block.properties === null || block.target === null) continue;
+    // Each metadata fence is an independent schema subject. Never merge with note properties.
+    const blockResults = lintDocument({
+      ...document, metadataBlocks: undefined, hasFrontmatter: true,
+      frontmatter: { ...block.properties }, content: "",
+    }, schema, validShapes, { ...settings, lintInlineMetadata: false }, shapesPath);
+    results.push(...blockResults.map((result) => ({
+      ...result, rule: `block_metadata_${result.rule}`, message: prefix + result.message, range,
+    })));
+  }
+  // A note with block metadata may use those blocks as its schema subjects without duplicate frontmatter.
+  if (!document.hasFrontmatter && blocks.length > 0) return results;
 
   if (!document.hasFrontmatter) {
     results.push(newResult(document.path, "error", "no_frontmatter", "No frontmatter block found", ranges.top));
