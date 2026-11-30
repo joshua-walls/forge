@@ -1,3 +1,24 @@
+# 3.2.0
+
+## Added
+
+- Optional Advanced Metadata Cache integration for independent heading/block metadata validation using existing schema field rules.
+- Block-only notes no longer require duplicate note frontmatter while the compatible provider and its Block metadata module are enabled.
+- Added **Inspect block metadata** with property display, syntax/target diagnostics, and source navigation.
+
+## Fixed
+
+- Invalidate cached current-note results and automatically recheck the active note when the provider or its block module changes availability.
+- Keep block findings out of frontmatter repair to prevent edits to the wrong metadata location.
+
+## Compatibility
+
+- Traditional frontmatter behavior is preserved with the integration unavailable or disabled, and for notes without metadata blocks.
+- Forge's `minAppVersion` remains `1.10.0`; the tested optional provider 2.7.2 requires Obsidian `1.15.1` or newer and API contract `^1.16.0`.
+- Shape validation, uniqueness, and note review remain note-level features. No block editing, repairs, or note/settings migration is introduced.
+
+---
+
 # 3.1.1
 
 ## Fixed

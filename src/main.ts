@@ -26,6 +26,7 @@ import {
 import type { DashboardSnapshot } from "./dashboard/types";
 import { MigrationNoticeModal } from "./config/migration-notice";
 import { runApplyPatch, runApplyPatchFromPatchesFolder } from "./commands/apply-patch";
+import { inspectBlockMetadata } from "./commands/block-metadata";
 import { runVaultLint } from "./commands/run-lint";
 import { runValidateSchema } from "./commands/validate-schema";
 import { runNormalizeTags, runNormalizeFrontmatter } from "./commands/normalize";
@@ -190,6 +191,16 @@ export default class ForgePlugin extends Plugin {
       callback: () => {
         void runApplyPatchFromPatchesFolder(this).catch((error: unknown) => {
           this.handleCommandError("apply-patch-from-patches-folder", error);
+        });
+      },
+    });
+
+    this.addCommand({
+      id: "inspect-block-metadata",
+      name: "Inspect block metadata",
+      callback: () => {
+        void inspectBlockMetadata(this.app).catch((error: unknown) => {
+          this.handleCommandError("inspect-block-metadata", error);
         });
       },
     });
@@ -488,6 +499,12 @@ export default class ForgePlugin extends Plugin {
     });
 
     this.addSettingTab(new ForgeSettingsTab(this.app, this));
+
+    // The optional provider can unload or disable its module without editing a note.
+    this.activeFileLintService.checkMetadataProvider();
+    this.registerInterval(window.setInterval(() => {
+      this.activeFileLintService.checkMetadataProvider();
+    }, 1000));
 
     this.registerEvent(
       this.app.vault.on("modify", (file) => {

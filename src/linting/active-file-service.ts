@@ -1,3 +1,4 @@
+import { currentBlockMetadataApi } from "../block-metadata/provider";
 import { App, MarkdownView, Notice, TAbstractFile, TFile } from "obsidian";
 import type ForgePlugin from "../main";
 import type { ForgeSettings } from "../config/settings";
@@ -32,6 +33,9 @@ export type ActiveFileLintStatus = {
 
 export class ActiveFileLintService {
   private settings: ForgeSettings;
+  private providerObserved = false;
+  private providerState: object | null = null;
+  private validationEpoch = 0;
   private pendingTimers = new Map<string, number>();
   private inFlight = new Set<string>();
   private dirtyFiles = new Set<string>();
@@ -74,6 +78,7 @@ export class ActiveFileLintService {
   }
 
   onFileOpened(file: TFile | null): void {
+    this.checkMetadataProvider();
     const previousPath = this.lastOpenedFilePath;
     this.lastOpenedFilePath = file?.path ?? previousPath;
 
@@ -122,6 +127,26 @@ export class ActiveFileLintService {
 
   private isEnabled(): boolean {
     return this.settings.activeFileLintAutoMode === "edit_idle";
+  }
+
+  /** Provider/module transitions invalidate cached passes even when no note was edited. */
+  checkMetadataProvider(): void {
+    const file = this.app.workspace.getActiveFile();
+    const api = currentBlockMetadataApi();
+    const state = api && file && api.getBlockMetadata?.(file.path) === null ? null : api;
+    if (this.providerObserved && state === this.providerState) return;
+    const changed = this.providerObserved;
+    this.providerObserved = true;
+    this.providerState = state;
+    if (!changed) return;
+    this.validationEpoch++;
+    this.lastResultsByFile.clear();
+    this.lastNoticeSignatureByFile.clear();
+    if (isMarkdownFile(file)) {
+      this.currentMarkdownFilePath = file.path;
+      this.scheduleLint(file, 0);
+    }
+    this.plugin.renderHealthDashboardViews();
   }
 
   currentFileStatus(): ActiveFileLintStatus | null {
@@ -179,6 +204,7 @@ export class ActiveFileLintService {
     if (this.inFlight.has(file.path)) return;
 
     this.inFlight.add(file.path);
+    const epoch = this.validationEpoch;
     try {
       const lintResult = await this.plugin.lintService.runLintForFile(file, {
         sourceCommand: "auto-active-file-lint",
@@ -215,6 +241,7 @@ export class ActiveFileLintService {
       const reviewItems = lintResult.reviewItems.length;
       const exempt = lintResult.envelope.notes_scanned === 0;
 
+      if (epoch !== this.validationEpoch) return;
       this.dirtyFiles.delete(file.path);
       this.lastResultsByFile.set(file.path, {
         filePath: file.path,
@@ -240,6 +267,7 @@ export class ActiveFileLintService {
       this.plugin.renderHealthDashboardViews();
     } finally {
       this.inFlight.delete(file.path);
+      if (epoch !== this.validationEpoch) this.scheduleLint(file, 0);
       this.plugin.renderHealthDashboardViews();
     }
   }
