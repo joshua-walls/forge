@@ -7,4 +7,3 @@ export function currentBlockMetadataApi() {
   };
   return selectBlockMetadataApi(host.__obsidianLib?.pluginApiRegistry?.value?.records?.["advanced-metadata-cache"] ?? []);
 }
-
